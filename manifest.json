@@ -1,10 +1,10 @@
 {
   "name": "AI Studio",
   "short_name": "AI Studio",
-  "description": "Pesquisa tutoriais, vídeos, imagens e wallpapers.",
+  "description": "Pesquisa e descobre vídeos, tutoriais, imagens e wallpapers.",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#090d18",
-  "theme_color": "#0b1020",
+  "background_color": "#080b14",
+  "theme_color": "#090d18",
   "icons": []
 }
