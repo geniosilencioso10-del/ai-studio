@@ -1,7 +1,7 @@
 {
-  "name": "AI Studio",
+  "name": "AI Studio — Discover",
   "short_name": "AI Studio",
-  "description": "Pesquisa e descobre vídeos, tutoriais, imagens e wallpapers.",
+  "description": "Plataforma multimédia com páginas independentes para vídeos, imagens e wallpapers.",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#080b14",
