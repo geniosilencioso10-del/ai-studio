@@ -1,142 +1,88 @@
 "use strict";
 
-const $ = (s, root = document) => root.querySelector(s);
-const $$ = (s, root = document) => [...root.querySelectorAll(s)];
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
-const FAVORITES_KEY = "aiStudioFavoritesV1";
-
-const SOURCES = {
-  tutoriais: [
-    ["YouTube", q => `https://www.youtube.com/results?search_query=${encodeURIComponent(q + " tutorial")}`],
-    ["TikTok", q => `https://www.tiktok.com/search?q=${encodeURIComponent(q + " tutorial")}`],
-    ["Google", q => `https://www.google.com/search?q=${encodeURIComponent(q + " tutorial")}`],
-    ["Bing", q => `https://www.bing.com/search?q=${encodeURIComponent(q + " tutorial")}`]
-  ],
-  videos: [
-    ["YouTube", q => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`],
-    ["TikTok", q => `https://www.tiktok.com/search?q=${encodeURIComponent(q)}`],
-    ["Facebook", q => `https://www.facebook.com/search/videos/?q=${encodeURIComponent(q)}`],
-    ["Instagram", q => `https://www.instagram.com/explore/search/keyword/?q=${encodeURIComponent(q)}`],
-    ["Dailymotion", q => `https://www.dailymotion.com/search/${encodeURIComponent(q)}/videos`],
-    ["Bing", q => `https://www.bing.com/videos/search?q=${encodeURIComponent(q)}`]
-  ],
-  imagens: [
-    ["Google Imagens", q => `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}`],
-    ["Bing Imagens", q => `https://www.bing.com/images/search?q=${encodeURIComponent(q)}`],
-    ["Pinterest", q => `https://www.pinterest.com/search/pins/?q=${encodeURIComponent(q)}`],
-    ["Flickr", q => `https://www.flickr.com/search/?text=${encodeURIComponent(q)}`]
-  ],
-  wallpapers: [
-    ["Google Imagens", q => `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q + " wallpaper")}`],
-    ["Bing Imagens", q => `https://www.bing.com/images/search?q=${encodeURIComponent(q + " wallpaper")}`],
-    ["Pinterest", q => `https://www.pinterest.com/search/pins/?q=${encodeURIComponent(q + " wallpaper")}`]
-  ]
-};
+const IA_API = "https://archive.org/advancedsearch.php";
+const FAVORITES_KEY = "aiStudioFavoritesV2";
+const STOP_WORDS = new Set(["de","da","do","das","dos","para","com","sem","um","uma","the","and","for","with","wallpaper","wallpapers","imagem","imagens","video","videos"]);
 
 function toast(message) {
   const node = $("#toast");
   node.textContent = message;
   node.classList.add("show");
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => node.classList.remove("show"), 2600);
+  toast.timer = setTimeout(() => node.classList.remove("show"), 2800);
 }
-
-function safeText(value) {
-  return String(value ?? "").replace(/[&<>"']/g, c => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  }[c]));
+function cleanText(value) {
+  return String(value ?? "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 }
-
-function openExternal(url) {
-  const opened = window.open(url, "_blank", "noopener,noreferrer");
-  if (!opened) window.location.href = url;
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
-
-function renderSourceButtons(category, query) {
-  const container = $(`[data-sources="${category}"]`);
-  if (!container) return;
-  container.innerHTML = "";
-  (SOURCES[category] || []).forEach(([name, makeUrl]) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = `Pesquisar em ${name}`;
-    button.addEventListener("click", () => openExternal(makeUrl(query)));
-    container.appendChild(button);
-  });
+function tokens(query) {
+  return query.toLocaleLowerCase("pt").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .split(/[^a-z0-9]+/).filter(word => word.length > 1 && !STOP_WORDS.has(word));
 }
-
-function commonsSearchUrl(query, type) {
-  const params = new URLSearchParams({
-    action: "query",
-    format: "json",
-    origin: "*",
-    generator: "search",
-    gsrsearch: query,
-    gsrnamespace: "6",
-    gsrlimit: "24",
-    prop: "imageinfo",
-    iiprop: "url|extmetadata",
-    iiurlwidth: "640"
-  });
-  if (type === "wallpapers") params.set("gsrsearch", `${query} wallpaper`);
-  return `${COMMONS_API}?${params.toString()}`;
+function relevance(query, text) {
+  const wanted = tokens(query);
+  if (!wanted.length) return 0;
+  const haystack = String(text || "").toLocaleLowerCase("pt").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  const matches = wanted.filter(word => haystack.includes(word));
+  return matches.length / wanted.length;
 }
-
-async function searchCommons(query, category, device = "all") {
+function setLoading(category, message = "A pesquisar...") {
   const target = $(`[data-results="${category}"]`);
-  target.innerHTML = '<div class="loading">A pesquisar imagens públicas…</div>';
-
-  try {
-    const response = await fetch(commonsSearchUrl(query, category));
-    if (!response.ok) throw new Error("Não foi possível consultar o catálogo de imagens.");
-    const data = await response.json();
-    const pages = Object.values(data?.query?.pages || {});
-    const items = pages.map(page => {
-      const info = page.imageinfo?.[0];
-      const meta = info?.extmetadata || {};
-      const description = meta.ImageDescription?.value || "";
-      const artist = meta.Artist?.value || "Autor não identificado";
-      const license = meta.LicenseShortName?.value || "Ver licença na fonte";
-      const clean = value => String(value).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-      return {
-        title: page.title.replace(/^File:/, ""),
-        thumb: info?.thumburl || info?.url,
-        original: info?.url,
-        page: info?.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title.replace(/ /g, "_"))}`,
-        artist: clean(artist),
-        license: clean(license),
-        description: clean(description)
-      };
-    }).filter(item => item.thumb && item.original);
-
-    const filtered = items.filter(item => {
-      if (device === "all") return true;
-      // Commons não fornece dimensões de ecrã padronizadas em todos os resultados.
-      // O filtro mantém os resultados e indica que a proporção deve ser verificada.
-      return true;
-    });
-
-    if (!filtered.length) {
-      target.innerHTML = '<div class="empty-state"><span>⌕</span><p>Não foram encontradas imagens. Experimenta outras palavras.</p></div>';
-      return;
-    }
-
-    target.innerHTML = "";
-    filtered.forEach(item => target.appendChild(createImageCard(item, category)));
-    if (device !== "all") toast("Confirma a orientação e resolução na página da imagem antes de usar.");
-  } catch (error) {
-    target.innerHTML = `<div class="empty-state"><span>!</span><p>${safeText(error.message)}<br>Verifica a ligação à Internet ou tenta novamente.</p></div>`;
+  target.innerHTML = `<div class="loading">${escapeHTML(message)}</div>`;
+}
+function showEmpty(category, title, message) {
+  const target = $(`[data-results="${category}"]`);
+  target.innerHTML = `<div class="empty-state"><span>⌕</span><h3>${escapeHTML(title)}</h3><p>${escapeHTML(message)}</p></div>`;
+}
+function createButton(label, action, primary = false) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `small-btn${primary ? " primary" : ""}`;
+  button.textContent = label;
+  button.addEventListener("click", action);
+  return button;
+}
+function getFavorites() {
+  try { return JSON.parse(localStorage.getItem(FAVORITES_KEY) || "[]"); }
+  catch { return []; }
+}
+function isFavorite(url) { return getFavorites().some(item => item.page === url); }
+function toggleFavorite(item) {
+  const favorites = getFavorites();
+  const index = favorites.findIndex(entry => entry.page === item.page);
+  if (index >= 0) { favorites.splice(index, 1); toast("Removido dos guardados."); }
+  else { favorites.unshift(item); toast("Imagem guardada."); }
+  localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites.slice(0, 100)));
+  renderFavorites();
+}
+function renderFavorites() {
+  const target = $("#favoritesResults");
+  if (!target) return;
+  const favorites = getFavorites();
+  target.innerHTML = "";
+  if (!favorites.length) {
+    target.innerHTML = '<div class="empty-state"><span>♡</span><h3>A tua coleção começa aqui.</h3><p>Guarda imagens para as encontrares mais tarde.</p></div>';
+    return;
   }
+  favorites.forEach(item => target.appendChild(createImageCard(item)));
 }
 
-function createImageCard(item, category) {
+function createImageCard(item) {
   const card = document.createElement("article");
   card.className = "result-card";
+  const media = document.createElement("div");
+  media.className = "result-media";
   const img = document.createElement("img");
   img.src = item.thumb;
   img.alt = item.title;
   img.loading = "lazy";
   img.referrerPolicy = "no-referrer";
+  media.appendChild(img);
 
   const body = document.createElement("div");
   body.className = "result-body";
@@ -144,147 +90,263 @@ function createImageCard(item, category) {
   title.textContent = item.title;
   const meta = document.createElement("p");
   meta.className = "result-meta";
-  meta.textContent = `${item.license} · ${item.artist}`.slice(0, 115);
-
+  meta.textContent = `${item.license || "Licença a confirmar"} · ${item.artist || "Autor não identificado"}`.slice(0, 135);
   const actions = document.createElement("div");
   actions.className = "result-actions";
-  const view = document.createElement("button");
-  view.className = "small-btn primary";
-  view.textContent = "Ver original";
-  view.addEventListener("click", () => openExternal(item.page));
-
+  actions.append(
+    createButton("Ver fonte", () => window.open(item.page, "_blank", "noopener,noreferrer"), true),
+    createButton(isFavorite(item.page) ? "♥ Guardado" : "♡ Guardar", () => toggleFavorite(item))
+  );
   const download = document.createElement("a");
   download.className = "small-btn";
   download.textContent = "Descarregar";
   download.href = item.original;
   download.target = "_blank";
   download.rel = "noopener noreferrer";
-  download.setAttribute("download", "");
-
-  const favorite = document.createElement("button");
-  favorite.className = "small-btn";
-  favorite.textContent = isFavorite(item.page) ? "♥ Guardado" : "♡ Guardar";
-  favorite.addEventListener("click", () => {
-    toggleFavorite(item);
-    favorite.textContent = isFavorite(item.page) ? "♥ Guardado" : "♡ Guardar";
-  });
-
-  actions.append(view, download, favorite);
+  actions.appendChild(download);
   body.append(title, meta, actions);
-  card.append(img, body);
+  card.append(media, body);
   return card;
 }
 
-function getFavorites() {
-  try { return JSON.parse(localStorage.getItem(FAVORITES_KEY) || "[]"); }
-  catch { return []; }
+async function searchCommons(query, category, device = "all") {
+  setLoading(category, "A procurar imagens relacionadas...");
+  const searchTerm = category === "wallpapers" ? `${query} wallpaper` : query;
+  const params = new URLSearchParams({
+    action:"query", format:"json", origin:"*", list:"search",
+    srsearch: searchTerm, srnamespace:"6", srlimit:"50",
+    srprop:"snippet|timestamp"
+  });
+  try {
+    const response = await fetch(`${COMMONS_API}?${params}`);
+    if (!response.ok) throw new Error("A fonte de imagens não respondeu.");
+    const data = await response.json();
+    const pages = data?.query?.search || [];
+    if (!pages.length) {
+      showEmpty(category, "Não encontrámos resultados.", "Experimenta usar outras palavras ou uma pesquisa mais específica.");
+      return;
+    }
+    const details = await Promise.all(pages.map(async page => {
+      const infoParams = new URLSearchParams({
+        action:"query", format:"json", origin:"*", titles:page.title,
+        prop:"imageinfo", iiprop:"url|extmetadata", iiurlwidth:"800"
+      });
+      const r = await fetch(`${COMMONS_API}?${infoParams}`);
+      if (!r.ok) return null;
+      const d = await r.json();
+      const record = Object.values(d?.query?.pages || {})[0];
+      const info = record?.imageinfo?.[0];
+      if (!info?.url) return null;
+      const meta = info.extmetadata || {};
+      const description = cleanText(meta.ImageDescription?.value || "");
+      const title = page.title.replace(/^File:/, "");
+      const score = relevance(query, `${title} ${description}`);
+      return {
+        title, thumb:info.thumburl || info.url, original:info.url,
+        page:info.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title.replace(/ /g,"_"))}`,
+        artist:cleanText(meta.Artist?.value || "Autor não identificado"),
+        license:cleanText(meta.LicenseShortName?.value || "Ver licença na fonte"),
+        description, score
+      };
+    }));
+    let items = details.filter(Boolean);
+    // Evita resultados sem qualquer relação textual com o que foi pesquisado.
+    items = items.filter(item => item.score >= (tokens(query).length > 1 ? 0.5 : 1));
+    items.sort((a,b) => b.score-a.score);
+    if (device !== "all") {
+      items = items.filter(item => {
+        const name = item.title.toLowerCase();
+        return device === "phone" ? /portrait|vertical|mobile|phone|1080.?x.?1920|1440.?x.?2560/.test(name)
+          : /landscape|horizontal|desktop|1920.?x.?1080|3840.?x.?2160/.test(name);
+      });
+    }
+    const target = $(`[data-results="${category}"]`);
+    target.innerHTML = "";
+    if (!items.length) {
+      showEmpty(category, "Não encontrámos imagens suficientemente relacionadas.", "Tenta uma palavra mais simples, por exemplo: carro, gato, montanha ou futebol.");
+      return;
+    }
+    items.slice(0, 32).forEach(item => target.appendChild(createImageCard(item)));
+    if (device !== "all" && items.length === 0) toast("Não encontrámos ficheiros identificados com esse formato. Experimenta Todos.");
+  } catch (error) {
+    showEmpty(category, "Não foi possível pesquisar.", `${error.message} Verifica a ligação e tenta novamente.`);
+  }
 }
 
-function isFavorite(url) {
-  return getFavorites().some(item => item.page === url);
-}
-
-function toggleFavorite(item) {
-  const favorites = getFavorites();
-  const index = favorites.findIndex(entry => entry.page === item.page);
-  if (index >= 0) {
-    favorites.splice(index, 1);
-    toast("Removido dos favoritos.");
+function createVideoCard(item) {
+  const card = document.createElement("article");
+  card.className = "result-card";
+  const media = document.createElement("div");
+  media.className = "result-media";
+  if (item.embed) {
+    const frame = document.createElement("iframe");
+    frame.src = item.embed;
+    frame.title = item.title;
+    frame.loading = "lazy";
+    frame.allow = "autoplay; fullscreen; picture-in-picture";
+    frame.allowFullscreen = true;
+    frame.referrerPolicy = "strict-origin-when-cross-origin";
+    frame.style.cssText = "width:100%;height:100%;min-height:190px;border:0;display:block";
+    media.appendChild(frame);
   } else {
-    favorites.unshift(item);
-    toast("Imagem guardada nos favoritos.");
+    const video = document.createElement("video");
+    video.controls = true;
+    video.preload = "metadata";
+    video.playsInline = true;
+    video.src = item.video;
+    if (item.thumb) video.poster = item.thumb;
+    media.appendChild(video);
   }
-  localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites.slice(0, 100)));
-  renderFavorites();
+  const body = document.createElement("div");
+  body.className = "result-body";
+  const title = document.createElement("h3");
+  title.textContent = item.title;
+  const meta = document.createElement("p");
+  meta.className = "result-meta";
+  meta.textContent = item.source;
+  const actions = document.createElement("div");
+  actions.className = "result-actions";
+  actions.appendChild(createButton("Abrir fonte", () => window.open(item.page, "_blank", "noopener,noreferrer"), true));
+  body.append(title, meta, actions);
+  card.append(media, body);
+  return card;
 }
 
-function renderFavorites() {
-  const target = $("#favoritesResults");
-  if (!target) return;
-  const favorites = getFavorites();
+async function searchCommonsVideos(query) {
+  const params = new URLSearchParams({
+    action:"query", format:"json", origin:"*", list:"search",
+    srsearch:`${query} filemime:video`, srnamespace:"6", srlimit:"18"
+  });
+  const response = await fetch(`${COMMONS_API}?${params}`);
+  if (!response.ok) throw new Error("Wikimedia Commons indisponível.");
+  const data = await response.json();
+  const pages = data?.query?.search || [];
+  const results = await Promise.all(pages.map(async page => {
+    const p = new URLSearchParams({action:"query",format:"json",origin:"*",titles:page.title,prop:"imageinfo",iiprop:"url|mime",iiurlwidth:"480"});
+    const r = await fetch(`${COMMONS_API}?${p}`);
+    if (!r.ok) return null;
+    const d = await r.json();
+    const record = Object.values(d?.query?.pages || {})[0];
+    const info = record?.imageinfo?.[0];
+    if (!info?.url || !String(info.mime || "").startsWith("video/")) return null;
+    return {title:page.title.replace(/^File:/,""),video:info.url,thumb:info.thumburl || "",page:info.descriptionurl,source:"Wikimedia Commons · vídeo público"};
+  }));
+  return results.filter(Boolean).filter(item => relevance(query,item.title) >= (tokens(query).length > 1 ? .5 : 1));
+}
+
+async function searchInternetArchive(query) {
+  const params = new URLSearchParams({
+    q:`(${query}) AND mediatype:movies`,
+    fl:["identifier","title","description","mediatype"].join(","),
+    rows:"18", page:"1", output:"json", sort:"downloads desc"
+  });
+  const response = await fetch(`${IA_API}?${params}`);
+  if (!response.ok) throw new Error("Internet Archive indisponível.");
+  const data = await response.json();
+  const docs = data?.response?.docs || [];
+  const candidates = docs.filter(doc => relevance(query,`${doc.title || ""} ${doc.description || ""}`) >= (tokens(query).length > 1 ? .5 : 1));
+  const results = await Promise.all(candidates.slice(0,12).map(async doc => {
+    const metaResponse = await fetch(`https://archive.org/metadata/${encodeURIComponent(doc.identifier)}`);
+    if (!metaResponse.ok) return null;
+    const meta = await metaResponse.json();
+    const files = (meta.files || []).filter(file => {
+      const name = String(file.name || "").toLowerCase();
+      return /\.(mp4|webm|ogv|mov)$/.test(name) && !/thumb|sample|preview/.test(name);
+    }).sort((a,b) => (Number(b.height||0)*Number(b.width||0))-(Number(a.height||0)*Number(a.width||0)));
+    if (!files.length) return null;
+    return {
+      title:cleanText(doc.title || doc.identifier),
+      embed:`https://archive.org/embed/${encodeURIComponent(doc.identifier)}`,
+      page:`https://archive.org/details/${encodeURIComponent(doc.identifier)}`,
+      source:"Internet Archive · reprodução incorporada"
+    };
+  }));
+  return results.filter(Boolean);
+}
+
+async function searchVideos(query, category) {
+  setLoading(category, "A procurar vídeos em várias bibliotecas...");
+  const target = $(`[data-results="${category}"]`);
+  const actualQuery = category === "tutoriais" ? `${query} tutorial` : query;
+  const outcomes = await Promise.allSettled([searchCommonsVideos(actualQuery), searchInternetArchive(actualQuery)]);
+  const combined = outcomes.flatMap(result => result.status === "fulfilled" ? result.value : []);
+  const unique = [...new Map(combined.map(item => [item.page,item])).values()];
   target.innerHTML = "";
-  if (!favorites.length) {
-    target.innerHTML = '<div class="empty-state"><span>♡</span><p>Ainda não guardaste imagens.</p></div>';
+  if (!unique.length) {
+    showEmpty(category, "Ainda não encontrámos vídeos incorporáveis.", "Experimenta termos em inglês ou uma pesquisa mais curta. Algumas plataformas não permitem mostrar os seus vídeos dentro de outros sites.");
     return;
   }
-  favorites.forEach(item => target.appendChild(createImageCard(item, "favoritos")));
+  unique.forEach(item => target.appendChild(createVideoCard(item)));
+  if (outcomes.every(result => result.status === "rejected")) toast("As fontes de vídeo estão temporariamente indisponíveis.");
 }
 
-function performSearch(category, query, form) {
+function renderSourceButtons(category, query) {
+  const container = $(`[data-sources="${category}"]`);
+  if (!container) return;
+  container.innerHTML = "";
+  const sources = [
+    ["YouTube", `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`],
+    ["Dailymotion", `https://www.dailymotion.com/search/${encodeURIComponent(query)}/videos`],
+    ["Bing Vídeos", `https://www.bing.com/videos/search?q=${encodeURIComponent(query)}`]
+  ];
+  sources.forEach(([name,url]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = `Pesquisar também em ${name} ↗`;
+    button.addEventListener("click", () => window.open(url,"_blank","noopener,noreferrer"));
+    container.appendChild(button);
+  });
+}
+
+async function performSearch(category, query, form) {
   const cleanQuery = query.trim();
-  if (!cleanQuery) {
-    toast("Escreve primeiro o que procuras.");
-    return;
-  }
-  if (category === "tutoriais" || category === "videos" || category === "imagens" || category === "wallpapers") {
-    renderSourceButtons(category, cleanQuery);
-  }
+  if (!cleanQuery) return toast("Escreve primeiro o que procuras.");
   if (category === "imagens" || category === "wallpapers") {
     const device = category === "wallpapers" ? (form.querySelector("select")?.value || "all") : "all";
-    searchCommons(cleanQuery, category, device);
+    await searchCommons(cleanQuery, category, device);
   } else {
-    const target = $(`[data-results="${category}"]`);
-    target.innerHTML = '<div class="empty-state"><span>↗</span><p>Escolhe uma plataforma acima para abrir a pesquisa dos teus resultados.</p></div>';
-    const firstSource = (SOURCES[category] || [])[0];
-    if (firstSource) openExternal(firstSource[1](cleanQuery));
+    renderSourceButtons(category, cleanQuery);
+    await searchVideos(cleanQuery, category);
   }
-  const panel = document.getElementById(category);
-  if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+  document.getElementById(category)?.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
 $$(".search-form").forEach(form => {
   form.addEventListener("submit", event => {
     event.preventDefault();
-    const category = form.dataset.search;
-    performSearch(category, form.querySelector('input[type="search"]').value, form);
+    performSearch(form.dataset.search, form.querySelector('input[type="search"]').value, form);
   });
 });
-
 $("#homeSearch").addEventListener("submit", event => {
   event.preventDefault();
-  const query = $("#homeQuery").value.trim();
-  if (!query) return;
-  const category = "videos";
-  $("#videos").scrollIntoView({ behavior: "smooth" });
-  const form = $('[data-search="videos"]');
-  form.querySelector("input").value = query;
-  performSearch(category, query, form);
+  const category = $("#homeCategory").value;
+  const form = $(`[data-search="${category}"]`);
+  form.querySelector("input").value = $("#homeQuery").value.trim();
+  performSearch(category, $("#homeQuery").value, form);
 });
-
 $$(".quick-tags button").forEach(button => {
   button.addEventListener("click", () => {
     $("#homeQuery").value = button.dataset.query;
+    $("#homeCategory").value = button.dataset.category;
     $("#homeSearch").requestSubmit();
   });
 });
-
-$$(".nav-link").forEach(link => {
-  link.addEventListener("click", () => {
-    $$(".nav-link").forEach(item => item.classList.remove("active"));
-    link.classList.add("active");
-    $("#mainNav").classList.remove("open");
-    $("#menuToggle").setAttribute("aria-expanded", "false");
-  });
-});
-
-$$(".category-card").forEach(link => {
-  link.addEventListener("click", () => {
-    const id = link.getAttribute("href").slice(1);
-    $$(".nav-link").forEach(item => item.classList.toggle("active", item.dataset.page === id));
-  });
-});
-
+$$(".nav-link").forEach(link => link.addEventListener("click", () => {
+  $$(".nav-link").forEach(item => item.classList.toggle("active", item === link));
+  $("#mainNav").classList.remove("open");
+  $("#menuToggle").setAttribute("aria-expanded","false");
+}));
+$$(".category-card").forEach(link => link.addEventListener("click", () => {
+  const target = link.getAttribute("href");
+  $$(".nav-link").forEach(item => item.classList.toggle("active", item.getAttribute("href") === target));
+}));
 $("#menuToggle").addEventListener("click", () => {
-  const nav = $("#mainNav");
-  const opened = nav.classList.toggle("open");
-  $("#menuToggle").setAttribute("aria-expanded", String(opened));
+  const opened = $("#mainNav").classList.toggle("open");
+  $("#menuToggle").setAttribute("aria-expanded",String(opened));
 });
-
 $("#year").textContent = new Date().getFullYear();
 renderFavorites();
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./service-worker.js").catch(() => {});
-  });
+  window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(() => {}));
 }
