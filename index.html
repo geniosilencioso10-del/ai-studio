@@ -3,103 +3,115 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1020">
-  <meta name="description" content="AI Studio — descubra tutoriais, vídeos, imagens e wallpapers.">
-  <title>AI Studio — Descobrir conteúdos</title>
+  <meta name="theme-color" content="#090d18">
+  <meta name="description" content="AI Studio — pesquisa e descobre vídeos, tutoriais, imagens e wallpapers.">
+  <title>AI Studio — Discover</title>
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="#inicio" aria-label="AI Studio início"><span class="brand-mark">✦</span> AI <b>STUDIO</b></a>
-    <button class="menu-toggle" id="menuToggle" aria-label="Abrir menu" aria-expanded="false">☰</button>
-    <nav id="mainNav">
-      <a href="#inicio" data-page="inicio" class="nav-link active">Início</a>
-      <a href="#tutoriais" data-page="tutoriais" class="nav-link">Tutoriais</a>
-      <a href="#videos" data-page="videos" class="nav-link">Vídeos</a>
-      <a href="#imagens" data-page="imagens" class="nav-link">Imagens</a>
-      <a href="#wallpapers" data-page="wallpapers" class="nav-link">Wallpapers</a>
-      <a href="#favoritos" data-page="favoritos" class="nav-link">Favoritos</a>
-    </nav>
-    <span class="plan-label">GRATUITO</span>
-  </header>
+<header class="topbar">
+  <a class="brand" href="#inicio"><span class="brand-icon">✦</span><span>AI <b>STUDIO</b></span></a>
+  <button class="menu-toggle" id="menuToggle" aria-label="Abrir menu" aria-expanded="false">☰</button>
+  <nav id="mainNav">
+    <a class="nav-link active" href="#inicio">Início</a>
+    <a class="nav-link" href="#tutoriais">Tutoriais</a>
+    <a class="nav-link" href="#videos">Vídeos</a>
+    <a class="nav-link" href="#imagens">Imagens</a>
+    <a class="nav-link" href="#wallpapers">Wallpapers</a>
+    <a class="nav-link" href="#favoritos">Guardados</a>
+  </nav>
+  <span class="status-pill"><i></i> ONLINE</span>
+</header>
 
-  <main>
-    <section class="hero" id="inicio">
-      <div class="hero-copy">
-        <p class="eyebrow">PESQUISA MULTIMÉDIA</p>
-        <h1>Encontra o que<br><span>queres descobrir.</span></h1>
-        <p class="hero-description">Pesquisa tutoriais, vídeos, imagens e wallpapers a partir de um só lugar.</p>
-        <form class="hero-search" id="homeSearch">
-          <input id="homeQuery" type="search" placeholder="O que procuras hoje?" aria-label="Pesquisar conteúdo" required>
-          <button type="submit">Pesquisar <span>⌕</span></button>
-        </form>
-        <div class="quick-tags">
-          <button type="button" data-query="Como editar vídeos no CapCut">CapCut</button>
-          <button type="button" data-query="Paisagens 4K">Paisagens 4K</button>
-          <button type="button" data-query="Aprender programação">Programação</button>
-          <button type="button" data-query="Anime wallpaper">Anime</button>
-        </div>
-      </div>
-      <div class="hero-art" aria-hidden="true">
-        <div class="orb orb-one"></div><div class="orb orb-two"></div>
-        <div class="hero-symbol">✧</div><div class="hero-art-caption">DISCOVER MORE</div>
-      </div>
-    </section>
-
-    <section class="category-section">
-      <div class="section-title"><div><p class="eyebrow">EXPLORAR</p><h2>Escolhe uma categoria</h2></div></div>
-      <div class="category-grid">
-        <a class="category-card tutorials-card" href="#tutoriais"><span class="category-icon">▤</span><h3>Tutoriais</h3><p>Aprende passo a passo</p><span class="card-arrow">↗</span></a>
-        <a class="category-card videos-card" href="#videos"><span class="category-icon">▶</span><h3>Vídeos</h3><p>Descobre vídeos por tema</p><span class="card-arrow">↗</span></a>
-        <a class="category-card images-card" href="#imagens"><span class="category-icon">▧</span><h3>Imagens</h3><p>Fotografias e arte</p><span class="card-arrow">↗</span></a>
-        <a class="category-card wallpapers-card" href="#wallpapers"><span class="category-icon">▣</span><h3>Wallpapers</h3><p>Fundos para os teus ecrãs</p><span class="card-arrow">↗</span></a>
-      </div>
-    </section>
-
-    <section class="page-panel" id="tutoriais" data-panel="tutoriais">
-      <div class="page-heading"><p class="eyebrow">APRENDER E DESCOBRIR</p><h2>Pesquisa de tutoriais</h2><p>Encontra guias, aulas e explicações em plataformas de vídeo e na Web.</p></div>
-      <form class="search-form" data-search="tutoriais"><input type="search" placeholder="Ex.: como criar um site com HTML" required><button>Pesquisar tutoriais</button></form>
-      <div class="source-chips" data-sources="tutoriais"></div>
-      <div class="results" data-results="tutoriais"><div class="empty-state"><span>▤</span><p>Escreve o que queres aprender para começar.</p></div></div>
-    </section>
-
-    <section class="page-panel" id="videos" data-panel="videos">
-      <div class="page-heading"><p class="eyebrow">VER E EXPLORAR</p><h2>Pesquisa de vídeos</h2><p>Procura vídeos longos, curtos, educativos, entretenimento e muito mais.</p></div>
-      <form class="search-form" data-search="videos"><input type="search" placeholder="Ex.: documentários sobre o espaço" required><button>Pesquisar vídeos</button></form>
-      <div class="source-chips" data-sources="videos"></div>
-      <div class="results" data-results="videos"><div class="empty-state"><span>▶</span><p>Escreve um tema para encontrar vídeos.</p></div></div>
-    </section>
-
-    <section class="page-panel" id="imagens" data-panel="imagens">
-      <div class="page-heading"><p class="eyebrow">INSPIRAÇÃO VISUAL</p><h2>Pesquisa de imagens</h2><p>Explora fotografias e imagens disponibilizadas publicamente.</p></div>
-      <form class="search-form" data-search="imagens"><input type="search" placeholder="Ex.: carros desportivos, natureza, anime..." required><button>Pesquisar imagens</button></form>
-      <div class="results" data-results="imagens"><div class="empty-state"><span>▧</span><p>As imagens encontradas aparecerão aqui.</p></div></div>
-    </section>
-
-    <section class="page-panel" id="wallpapers" data-panel="wallpapers">
-      <div class="page-heading"><p class="eyebrow">PERSONALIZA O TEU ECRÃ</p><h2>Wallpapers</h2><p>Encontra fundos para telemóveis e computadores.</p></div>
-      <form class="search-form wallpaper-search" data-search="wallpapers">
-        <input type="search" placeholder="Ex.: lobo preto, anime, paisagem 4K..." required>
-        <select aria-label="Dispositivo"><option value="all">Todos os formatos</option><option value="phone">Telemóvel</option><option value="computer">Computador</option></select>
-        <button>Encontrar wallpapers</button>
+<main>
+  <section class="hero" id="inicio">
+    <div class="hero-glow"></div>
+    <div class="hero-content">
+      <div class="eyebrow"><span class="eyebrow-line"></span> O TEU UNIVERSO MULTIMÉDIA</div>
+      <h1>Descobre algo<br><span>extraordinário.</span></h1>
+      <p class="hero-description">Vídeos, tutoriais, imagens e wallpapers. Tudo organizado num único espaço.</p>
+      <form class="hero-search" id="homeSearch">
+        <span class="search-symbol">⌕</span>
+        <input id="homeQuery" type="search" placeholder="O que queres encontrar?" aria-label="Pesquisar" required>
+        <select id="homeCategory" aria-label="Categoria">
+          <option value="videos">Vídeos</option><option value="imagens">Imagens</option>
+          <option value="wallpapers">Wallpapers</option><option value="tutoriais">Tutoriais</option>
+        </select>
+        <button type="submit">Pesquisar <span>↗</span></button>
       </form>
-      <div class="results" data-results="wallpapers"><div class="empty-state"><span>▣</span><p>Pesquisa wallpapers para o teu dispositivo.</p></div></div>
-    </section>
+      <div class="quick-tags"><span>Em destaque:</span>
+        <button type="button" data-query="carros desportivos" data-category="imagens">Carros</button>
+        <button type="button" data-query="natureza 4K" data-category="wallpapers">Natureza 4K</button>
+        <button type="button" data-query="tecnologia" data-category="videos">Tecnologia</button>
+        <button type="button" data-query="aprender programação" data-category="tutoriais">Programação</button>
+      </div>
+    </div>
+    <div class="hero-visual" aria-hidden="true">
+      <div class="visual-ring ring-a"></div><div class="visual-ring ring-b"></div>
+      <div class="visual-core"><span>✦</span></div>
+      <div class="visual-tag tag-top">CREATE <b>·</b> DISCOVER</div>
+      <div class="visual-tag tag-bottom">YOUR DIGITAL SPACE</div>
+    </div>
+  </section>
 
-    <section class="page-panel" id="favoritos" data-panel="favoritos">
-      <div class="page-heading"><p class="eyebrow">A TUA COLEÇÃO</p><h2>Favoritos</h2><p>Guarda imagens que queiras consultar mais tarde neste dispositivo.</p></div>
-      <div class="results" id="favoritesResults"><div class="empty-state"><span>♡</span><p>Ainda não guardaste imagens.</p></div></div>
-    </section>
+  <section class="categories section-wrap">
+    <div class="section-heading"><div><div class="eyebrow">EXPLORA O AI STUDIO</div><h2>O que procuras hoje?</h2></div><p>Escolhe uma área para começar.</p></div>
+    <div class="category-grid">
+      <a class="category-card cat-video" href="#videos"><span class="cat-icon">▶</span><span class="cat-arrow">↗</span><h3>Vídeos</h3><p>Assiste sem sair da aplicação.</p><span class="cat-foot">REPRODUÇÃO INTEGRADA</span></a>
+      <a class="category-card cat-image" href="#imagens"><span class="cat-icon">▧</span><span class="cat-arrow">↗</span><h3>Imagens</h3><p>Fotografias e imagens relevantes.</p><span class="cat-foot">GALERIA VISUAL</span></a>
+      <a class="category-card cat-wall" href="#wallpapers"><span class="cat-icon">▣</span><span class="cat-arrow">↗</span><h3>Wallpapers</h3><p>Personaliza os teus ecrãs.</p><span class="cat-foot">FUNDOS EM ALTA RESOLUÇÃO</span></a>
+      <a class="category-card cat-tutorial" href="#tutoriais"><span class="cat-icon">⌘</span><span class="cat-arrow">↗</span><h3>Tutoriais</h3><p>Aprende com guias e aulas.</p><span class="cat-foot">APRENDER E EVOLUIR</span></a>
+    </div>
+  </section>
 
-    <section class="info-note">
-      <strong>Sobre os resultados</strong>
-      <p>O AI Studio combina pesquisa de imagens do Wikimedia Commons com atalhos de pesquisa nas plataformas selecionadas. Cada plataforma controla os seus próprios resultados, acesso e downloads. Nem todos os conteúdos permitem descarregamento ou incorporação.</p>
-    </section>
-  </main>
+  <section class="content-section" id="videos">
+    <div class="section-wrap">
+      <div class="section-heading"><div><div class="eyebrow">WATCH & DISCOVER</div><h2>Vídeos</h2><p>Pesquisa em várias bibliotecas e reproduz aqui os conteúdos compatíveis.</p></div><span class="section-index">01 / MEDIA</span></div>
+      <form class="search-form" data-search="videos"><span>⌕</span><input type="search" placeholder="Ex.: documentários sobre o espaço" required><button>Pesquisar vídeos <b>↗</b></button></form>
+      <div class="source-chips" data-sources="videos"></div>
+      <div class="results video-results" data-results="videos"><div class="empty-state"><span>▶</span><h3>O próximo vídeo começa aqui.</h3><p>Pesquisa um tema para encontrar vídeos disponíveis para reprodução.</p></div></div>
+    </div>
+  </section>
 
-  <footer><a class="brand" href="#inicio">✦ AI <b>STUDIO</b></a><p>Descobre. Aprende. Explora.</p><small>© <span id="year"></span> AI Studio</small></footer>
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="app.js"></script>
+  <section class="content-section alt-section" id="tutoriais">
+    <div class="section-wrap">
+      <div class="section-heading"><div><div class="eyebrow">LEARN SOMETHING NEW</div><h2>Tutoriais</h2><p>Encontra conteúdos educativos e guias em vídeo.</p></div><span class="section-index">02 / LEARN</span></div>
+      <form class="search-form" data-search="tutoriais"><span>⌕</span><input type="search" placeholder="Ex.: como criar um site com HTML" required><button>Pesquisar tutoriais <b>↗</b></button></form>
+      <div class="source-chips" data-sources="tutoriais"></div>
+      <div class="results video-results" data-results="tutoriais"><div class="empty-state"><span>⌘</span><h3>Aprender começa com uma pesquisa.</h3><p>Pesquisa um assunto para encontrar tutoriais.</p></div></div>
+    </div>
+  </section>
+
+  <section class="content-section" id="imagens">
+    <div class="section-wrap">
+      <div class="section-heading"><div><div class="eyebrow">VISUAL DISCOVERY</div><h2>Imagens</h2><p>Resultados relacionados com o tema que pesquisaste.</p></div><span class="section-index">03 / VISUAL</span></div>
+      <form class="search-form" data-search="imagens"><span>⌕</span><input type="search" placeholder="Ex.: carros desportivos, montanhas, animais..." required><button>Pesquisar imagens <b>↗</b></button></form>
+      <div class="results image-results" data-results="imagens"><div class="empty-state"><span>▧</span><h3>A tua próxima inspiração visual.</h3><p>Pesquisa para explorar imagens.</p></div></div>
+    </div>
+  </section>
+
+  <section class="content-section alt-section" id="wallpapers">
+    <div class="section-wrap">
+      <div class="section-heading"><div><div class="eyebrow">MAKE IT YOURS</div><h2>Wallpapers</h2><p>Descobre fundos para telemóveis e computadores.</p></div><span class="section-index">04 / WALLPAPER</span></div>
+      <form class="search-form wallpaper-search" data-search="wallpapers"><span>⌕</span><input type="search" placeholder="Ex.: carro preto, anime, paisagem..." required>
+        <select aria-label="Formato do wallpaper"><option value="all">Todos</option><option value="phone">Telemóvel</option><option value="computer">Computador</option></select>
+        <button>Encontrar wallpapers <b>↗</b></button>
+      </form>
+      <div class="results image-results" data-results="wallpapers"><div class="empty-state"><span>▣</span><h3>Personaliza o teu ecrã.</h3><p>Pesquisa wallpapers para o teu dispositivo.</p></div></div>
+    </div>
+  </section>
+
+  <section class="content-section" id="favoritos">
+    <div class="section-wrap">
+      <div class="section-heading"><div><div class="eyebrow">YOUR COLLECTION</div><h2>Guardados</h2><p>As imagens que guardaste neste dispositivo.</p></div><span class="section-index">05 / SAVED</span></div>
+      <div class="results image-results" id="favoritesResults"><div class="empty-state"><span>♡</span><h3>A tua coleção começa aqui.</h3><p>Guarda imagens para as encontrares mais tarde.</p></div></div>
+    </div>
+  </section>
+  <aside class="info-note section-wrap"><span class="info-icon">i</span><p><b>Sobre as fontes</b> O AI Studio apresenta conteúdos de bibliotecas públicas e plataformas externas. A reprodução incorporada depende das permissões de cada fonte. Confirma sempre a licença antes de reutilizar ou publicar um ficheiro.</p></aside>
+</main>
+<footer><a class="brand" href="#inicio"><span class="brand-icon">✦</span> AI <b>STUDIO</b></a><p>Discover more. Learn more.</p><small>© <span id="year"></span> AI Studio</small></footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
 </body>
 </html>
