@@ -109,12 +109,12 @@ function createImageCard(item) {
   return card;
 }
 
-async function searchCommons(query, category, device = "all") {
-  setLoading(category, "A procurar imagens relacionadas...");
+async function searchCommons(query, category, device = "all", offset = 0, append = false) {
+  if (!append) setLoading(category, "A procurar imagens relacionadas...");
   const searchTerm = category === "wallpapers" ? `${query} wallpaper` : query;
   const params = new URLSearchParams({
     action:"query", format:"json", origin:"*", list:"search",
-    srsearch: searchTerm, srnamespace:"6", srlimit:"50",
+    srsearch: searchTerm, srnamespace:"6", srlimit:"50", sroffset:String(offset),
     srprop:"snippet|timestamp"
   });
   try {
@@ -122,14 +122,14 @@ async function searchCommons(query, category, device = "all") {
     if (!response.ok) throw new Error("A fonte de imagens não respondeu.");
     const data = await response.json();
     const pages = data?.query?.search || [];
-    if (!pages.length) {
+    if (!pages.length && !append) {
       showEmpty(category, "Não encontrámos resultados.", "Experimenta usar outras palavras ou uma pesquisa mais específica.");
       return;
     }
     const details = await Promise.all(pages.map(async page => {
       const infoParams = new URLSearchParams({
         action:"query", format:"json", origin:"*", titles:page.title,
-        prop:"imageinfo", iiprop:"url|extmetadata", iiurlwidth:"800"
+        prop:"imageinfo", iiprop:"url|extmetadata", iiurlwidth:"900"
       });
       const r = await fetch(`${COMMONS_API}?${infoParams}`);
       if (!r.ok) return null;
@@ -150,7 +150,6 @@ async function searchCommons(query, category, device = "all") {
       };
     }));
     let items = details.filter(Boolean);
-    // Evita resultados sem qualquer relação textual com o que foi pesquisado.
     items = items.filter(item => item.score >= (tokens(query).length > 1 ? 0.5 : 1));
     items.sort((a,b) => b.score-a.score);
     if (device !== "all") {
@@ -161,15 +160,38 @@ async function searchCommons(query, category, device = "all") {
       });
     }
     const target = $(`[data-results="${category}"]`);
-    target.innerHTML = "";
-    if (!items.length) {
-      showEmpty(category, "Não encontrámos imagens suficientemente relacionadas.", "Tenta uma palavra mais simples, por exemplo: carro, gato, montanha ou futebol.");
+    if (!append) target.innerHTML = "";
+    const existing = new Set($$(".result-card", target).map(card => card.dataset.page));
+    items.filter(item => !existing.has(item.page)).forEach(item => {
+      const card = createImageCard(item);
+      card.dataset.page = item.page;
+      target.appendChild(card);
+    });
+    if (!target.querySelector(".result-card") && !append) {
+      showEmpty(category, "Não encontrámos imagens suficientemente relacionadas.", "Tenta uma palavra mais simples ou escolhe uma sugestão.");
       return;
     }
-    items.slice(0, 32).forEach(item => target.appendChild(createImageCard(item)));
-    if (device !== "all" && items.length === 0) toast("Não encontrámos ficheiros identificados com esse formato. Experimenta Todos.");
+    let more = target.parentElement.querySelector(".more-results");
+    if (!more) {
+      more = document.createElement("div");
+      more.className = "more-results";
+      target.insertAdjacentElement("afterend", more);
+    }
+    more.innerHTML = "";
+    if (pages.length === 50) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Ver mais resultados";
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        button.textContent = "A carregar...";
+        await searchCommons(query, category, device, offset + 50, true);
+      });
+      more.appendChild(button);
+    }
   } catch (error) {
-    showEmpty(category, "Não foi possível pesquisar.", `${error.message} Verifica a ligação e tenta novamente.`);
+    if (!append) showEmpty(category, "Não foi possível pesquisar.", `${error.message} Verifica a ligação e tenta novamente.`);
+    else toast("Não foi possível carregar mais resultados.");
   }
 }
 
@@ -231,7 +253,11 @@ async function searchCommonsVideos(query) {
     if (!info?.url || !String(info.mime || "").startsWith("video/")) return null;
     return {title:page.title.replace(/^File:/,""),video:info.url,thumb:info.thumburl || "",page:info.descriptionurl,source:"Wikimedia Commons · vídeo público"};
   }));
-  return results.filter(Boolean).filter(item => relevance(query,item.title) >= (tokens(query).length > 1 ? .5 : 1));
+  return results.filter(Boolean).filter(item => {
+    const words = tokens(query);
+    const titleScore = relevance(query, item.title);
+    return words.length <= 1 ? titleScore === 1 : titleScore >= 0.8;
+  });
 }
 
 async function searchInternetArchive(query) {
@@ -244,7 +270,12 @@ async function searchInternetArchive(query) {
   if (!response.ok) throw new Error("Internet Archive indisponível.");
   const data = await response.json();
   const docs = data?.response?.docs || [];
-  const candidates = docs.filter(doc => relevance(query,`${doc.title || ""} ${doc.description || ""}`) >= (tokens(query).length > 1 ? .5 : 1));
+  const candidates = docs.filter(doc => {
+    const words = tokens(query);
+    const titleScore = relevance(query, doc.title || "");
+    const combinedScore = relevance(query, `${doc.title || ""} ${doc.description || ""}`);
+    return words.length <= 1 ? titleScore === 1 : (titleScore >= 0.8 || combinedScore >= 0.85);
+  });
   const results = await Promise.all(candidates.slice(0,12).map(async doc => {
     const metaResponse = await fetch(`https://archive.org/metadata/${encodeURIComponent(doc.identifier)}`);
     if (!metaResponse.ok) return null;
@@ -322,9 +353,10 @@ $("#homeSearch").addEventListener("submit", event => {
   const category = $("#homeCategory").value;
   const form = $(`[data-search="${category}"]`);
   form.querySelector("input").value = $("#homeQuery").value.trim();
+  showPage(category);
   performSearch(category, $("#homeQuery").value, form);
 });
-$$(".quick-tags button").forEach(button => {
+$$(".hero .quick-tags button").forEach(button => {
   button.addEventListener("click", () => {
     $("#homeQuery").value = button.dataset.query;
     $("#homeCategory").value = button.dataset.category;
@@ -344,6 +376,53 @@ $("#menuToggle").addEventListener("click", () => {
   const opened = $("#mainNav").classList.toggle("open");
   $("#menuToggle").setAttribute("aria-expanded",String(opened));
 });
+
+// Cada categoria funciona como uma página independente.
+document.body.classList.add("page-mode");
+function showPage(page) {
+  const home = page === "inicio";
+  const sections = ["videos","tutoriais","imagens","wallpapers","favoritos"];
+  $("#inicio").classList.toggle("page-active", home);
+  $("#inicio").classList.toggle("page-hidden", !home);
+  $(".categories").classList.toggle("page-active", home);
+  $(".categories").classList.toggle("page-hidden", !home);
+  sections.forEach(id => {
+    const section = document.getElementById(id);
+    if (section) section.classList.toggle("page-active", id === page);
+  });
+  $$(".nav-link").forEach(link => link.classList.toggle("active", link.getAttribute("href") === `#${page}`));
+  $("#mainNav").classList.remove("open");
+  $("#menuToggle").setAttribute("aria-expanded","false");
+  history.replaceState(null, "", `#${page}`);
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+$$(".nav-link, .brand, .category-card, footer .brand").forEach(link => {
+  link.addEventListener("click", event => {
+    const href = link.getAttribute("href") || "#inicio";
+    const page = href.slice(1);
+    if (["inicio","videos","tutoriais","imagens","wallpapers","favoritos"].includes(page)) {
+      event.preventDefault();
+      showPage(page);
+    }
+  });
+});
+$$(".page-tags button").forEach(button => {
+  button.addEventListener("click", () => {
+    const category = button.dataset.category;
+    const form = $(`[data-search="${category}"]`);
+    form.querySelector('input[type="search"]').value = button.dataset.query;
+    form.requestSubmit();
+  });
+});
+const initialPage = location.hash.slice(1);
+showPage(["videos","tutoriais","imagens","wallpapers","favoritos"].includes(initialPage) ? initialPage : "inicio");
+
+// Conteúdo de demonstração: as galerias já abrem com exemplos.
+window.addEventListener("load", () => {
+  searchCommons("cats", "imagens");
+  searchCommons("nature landscape", "wallpapers");
+});
+
 $("#year").textContent = new Date().getFullYear();
 renderFavorites();
 
