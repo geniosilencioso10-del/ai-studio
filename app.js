@@ -4,7 +4,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
 const IA_API = "https://archive.org/advancedsearch.php";
-const FAVORITES_KEY = "aiStudioFavoritesV2";
+const FAVORITES_KEY = "nexusAIStudioFavoritesV2";
 const STOP_WORDS = new Set(["de","da","do","das","dos","para","com","sem","um","uma","the","and","for","with","wallpaper","wallpapers","imagem","imagens","video","videos"]);
 
 function toast(message) {
@@ -76,7 +76,7 @@ function createImageCard(item) {
   const card = document.createElement("article");
   card.className = "result-card";
   const media = document.createElement("div");
-  media.className = "result-media";
+  media.className = "result-media image-media";
   const img = document.createElement("img");
   img.src = item.thumb;
   img.alt = item.title;
@@ -393,7 +393,7 @@ function showPage(page) {
   $$(".nav-link").forEach(link => link.classList.toggle("active", link.getAttribute("href") === `#${page}`));
   $("#mainNav").classList.remove("open");
   $("#menuToggle").setAttribute("aria-expanded","false");
-  history.replaceState(null, "", `#${page}`);
+  history.pushState({ page }, "", `#${page}`);
   window.scrollTo({top:0,behavior:"smooth"});
 }
 $$(".nav-link, .brand, .category-card, footer .brand").forEach(link => {
@@ -414,6 +414,19 @@ $$(".page-tags button").forEach(button => {
     form.requestSubmit();
   });
 });
+window.addEventListener("popstate", () => {
+  const page = location.hash.slice(1);
+  showPage(["videos","tutoriais","imagens","wallpapers","favoritos"].includes(page) ? page : "inicio");
+});
+window.addEventListener("hashchange", () => {
+  const page = location.hash.slice(1);
+  const valid = ["videos","tutoriais","imagens","wallpapers","favoritos"];
+  if (page === "inicio" || valid.includes(page)) {
+    const active = document.querySelector(".nav-link.active")?.getAttribute("href")?.slice(1);
+    if (active !== page) showPage(page);
+  }
+});
+
 const initialPage = location.hash.slice(1);
 showPage(["videos","tutoriais","imagens","wallpapers","favoritos"].includes(initialPage) ? initialPage : "inicio");
 
