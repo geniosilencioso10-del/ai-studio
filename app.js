@@ -3,6 +3,7 @@
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
+const OPENVERSE_API = "https://api.openverse.org/v1/images/";
 const IA_API = "https://archive.org/advancedsearch.php";
 const FAVORITES_KEY = "nexusAIStudioFavoritesV2";
 const STOP_WORDS = new Set(["de","da","do","das","dos","para","com","sem","um","uma","the","and","for","with","wallpaper","wallpapers","imagem","imagens","video","videos"]);
@@ -74,7 +75,7 @@ function renderFavorites() {
 
 function createImageCard(item) {
   const card = document.createElement("article");
-  card.className = "result-card";
+  card.className = `result-card${item.kind === "wallpaper" ? " wallpaper-card" : ""}`;
   const media = document.createElement("div");
   media.className = "result-media image-media";
   const img = document.createElement("img");
@@ -101,7 +102,7 @@ function createImageCard(item) {
   download.className = "small-btn";
   download.textContent = "Descarregar";
   download.href = item.original;
-  download.target = "_blank";
+  download.setAttribute("download", "wallpaper");
   download.rel = "noopener noreferrer";
   actions.appendChild(download);
   body.append(title, meta, actions);
@@ -192,6 +193,87 @@ async function searchCommons(query, category, device = "all", offset = 0, append
   } catch (error) {
     if (!append) showEmpty(category, "Não foi possível pesquisar.", `${error.message} Verifica a ligação e tenta novamente.`);
     else toast("Não foi possível carregar mais resultados.");
+  }
+}
+
+
+// Pesquisa de wallpapers no Openverse. Só apresenta ficheiros em orientação vertical.
+async function searchOpenverse(query, category = "wallpapers", page = 1, append = false) {
+  if (!append) setLoading(category, "A pesquisar wallpapers verticais no Openverse...");
+  const target = $(`[data-results="${category}"]`);
+  const params = new URLSearchParams({
+    q: `${query} wallpaper`,
+    page: String(page),
+    page_size: "20",
+    mature: "false"
+  });
+
+  try {
+    const response = await fetch(`${OPENVERSE_API}?${params.toString()}`, {
+      headers: { "Accept": "application/json" }
+    });
+    if (!response.ok) {
+      if (response.status === 429) throw new Error("O Openverse recebeu muitas pesquisas. Aguarda um pouco e tenta novamente.");
+      throw new Error(`Openverse respondeu com o erro ${response.status}.`);
+    }
+
+    const data = await response.json();
+    const results = Array.isArray(data.results) ? data.results : [];
+    const verticalItems = results
+      .filter(item => Number(item.height) > Number(item.width) && item.url && item.thumbnail)
+      .map(item => ({
+        kind: "wallpaper",
+        title: cleanText(item.title || query || "Wallpaper vertical"),
+        thumb: item.thumbnail || item.url,
+        original: item.url,
+        page: item.foreign_landing_url || item.detail_url || item.url,
+        artist: cleanText(item.creator || "Autor não identificado"),
+        license: `${String(item.license || "Licença").toUpperCase()}${item.license_version ? ` ${item.license_version}` : ""}`,
+        licenseUrl: item.license_url || "",
+        width: Number(item.width),
+        height: Number(item.height),
+        attribution: cleanText(item.attribution || "")
+      }));
+
+    const existing = new Set($$(".result-card", target).map(card => card.dataset.page));
+    if (!append) target.innerHTML = "";
+    const added = verticalItems.filter(item => !existing.has(item.page));
+    if (added.length && !target.querySelector(".result-card")) {
+      target.querySelector(".empty-state")?.remove();
+    }
+    added.forEach(item => {
+      const card = createImageCard(item);
+      card.dataset.page = item.page;
+      target.appendChild(card);
+    });
+
+    if (!target.querySelector(".result-card")) {
+      showEmpty(category,
+        "Não encontrámos wallpapers verticais.",
+        "Experimenta pesquisar em inglês ou usar palavras mais simples. O Openverse só apresenta aqui imagens em formato vertical.");
+    }
+
+    let more = target.parentElement.querySelector(".more-results");
+    if (!more) {
+      more = document.createElement("div");
+      more.className = "more-results";
+      target.insertAdjacentElement("afterend", more);
+    }
+    more.innerHTML = "";
+    if (Number(data.page) < Number(data.page_count)) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Ver mais wallpapers";
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        button.textContent = "A carregar...";
+        await searchOpenverse(query, category, page + 1, true);
+      });
+      more.appendChild(button);
+    }
+  } catch (error) {
+    if (!append) showEmpty(category, "Não foi possível pesquisar no Openverse.", `${error.message} Verifica a ligação à internet e tenta novamente.`);
+    else toast("Não foi possível carregar mais wallpapers.");
   }
 }
 
@@ -334,7 +416,11 @@ async function performSearch(category, query, form) {
   if (!cleanQuery) return toast("Escreve primeiro o que procuras.");
   if (category === "imagens" || category === "wallpapers") {
     const device = category === "wallpapers" ? (form.querySelector("select")?.value || "all") : "all";
-    await searchCommons(cleanQuery, category, device);
+    if (category === "wallpapers") {
+      await searchOpenverse(cleanQuery, category);
+    } else {
+      await searchCommons(cleanQuery, category, device);
+    }
   } else {
     renderSourceButtons(category, cleanQuery);
     await searchVideos(cleanQuery, category);
@@ -433,7 +519,7 @@ showPage(["videos","tutoriais","imagens","wallpapers","favoritos"].includes(init
 // Conteúdo de demonstração: as galerias já abrem com exemplos.
 window.addEventListener("load", () => {
   searchCommons("cats", "imagens");
-  searchCommons("nature landscape", "wallpapers");
+  searchOpenverse("nature", "wallpapers");
 });
 
 $("#year").textContent = new Date().getFullYear();
