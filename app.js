@@ -72,7 +72,53 @@ function renderFavorites() {
   }
   favorites.forEach(item => target.appendChild(createImageCard(item)));
 }
+async function downloadImage(item, button) {
+  const originalText = button.textContent;
 
+  try {
+    button.textContent = "A descarregar...";
+    button.disabled = true;
+
+    const response = await fetch(item.original, {
+      mode: "cors"
+    });
+
+    if (!response.ok) {
+      throw new Error("Não foi possível obter a imagem.");
+    }
+
+    const blob = await response.blob();
+
+    if (!blob.type.startsWith("image/")) {
+      throw new Error("O ficheiro recebido não é uma imagem.");
+    }
+
+    const objectURL = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    link.href = objectURL;
+    link.download = `Nexus-Wallpaper-${Date.now()}.jpg`;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(objectURL), 1500);
+
+    toast("Download iniciado com sucesso!");
+
+  } catch (error) {
+    console.error("Erro no download:", error);
+
+    toast("Não foi possível descarregar diretamente. A abrir a fonte...");
+
+    window.open(item.page, "_blank", "noopener,noreferrer");
+
+  } finally {
+    button.textContent = originalText;
+    button.disabled = false;
+  }
+}
 function createImageCard(item) {
   const card = document.createElement("article");
   card.className = `result-card${item.kind === "wallpaper" ? " wallpaper-card" : ""}`;
