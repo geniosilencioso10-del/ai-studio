@@ -197,9 +197,9 @@ async function searchCommons(query, category, device = "all", offset = 0, append
 }
 
 
-// Pesquisa de wallpapers no Openverse. Só apresenta ficheiros em orientação vertical.
+// Pesquisa de wallpapers do Nexus AI Studio. Só apresenta ficheiros em orientação vertical.
 async function searchOpenverse(query, category = "wallpapers", page = 1, append = false) {
-  if (!append) setLoading(category, "A pesquisar wallpapers verticais no Openverse...");
+  if (!append) setLoading(category, "O Nexus AI Studio está a procurar wallpapers verticais...");
   const target = $(`[data-results="${category}"]`);
   const params = new URLSearchParams({
     q: `${query} wallpaper`,
@@ -213,8 +213,8 @@ async function searchOpenverse(query, category = "wallpapers", page = 1, append 
       headers: { "Accept": "application/json" }
     });
     if (!response.ok) {
-      if (response.status === 429) throw new Error("O Openverse recebeu muitas pesquisas. Aguarda um pouco e tenta novamente.");
-      throw new Error(`Openverse respondeu com o erro ${response.status}.`);
+      if (response.status === 429) throw new Error("Muitas pesquisas foram feitas em pouco tempo. Aguarda um pouco e tenta novamente.");
+      throw new Error(`A pesquisa de wallpapers encontrou um erro (${response.status}).`);
     }
 
     const data = await response.json();
@@ -250,7 +250,7 @@ async function searchOpenverse(query, category = "wallpapers", page = 1, append 
     if (!target.querySelector(".result-card")) {
       showEmpty(category,
         "Não encontrámos wallpapers verticais.",
-        "Experimenta pesquisar em inglês ou usar palavras mais simples. O Openverse só apresenta aqui imagens em formato vertical.");
+        "Experimenta pesquisar em inglês ou usar palavras mais simples. O Nexus AI Studio apresenta aqui imagens em formato vertical.");
     }
 
     let more = target.parentElement.querySelector(".more-results");
@@ -272,7 +272,7 @@ async function searchOpenverse(query, category = "wallpapers", page = 1, append 
       more.appendChild(button);
     }
   } catch (error) {
-    if (!append) showEmpty(category, "Não foi possível pesquisar no Openverse.", `${error.message} Verifica a ligação à internet e tenta novamente.`);
+    if (!append) showEmpty(category, "O Nexus AI Studio não conseguiu concluir a pesquisa.", `${error.message} Verifica a ligação à internet e tenta novamente.`);
     else toast("Não foi possível carregar mais wallpapers.");
   }
 }
